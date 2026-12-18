@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>SCR Motor Speed Control Simulation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  button, select, input:not([type="checkbox"],[type="radio"]) { min-height: 2.75rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+  :root{
+    --bg:#eef2f5; --panel:#ffffff; --panel2:#f7f9fb; --ink:#16212c; --muted:#5a6b7a;
+    --line:#d4dde5; --accent:#0e7c86; --accent-ink:#ffffff; --copper:#c2571b;
+    --amber:#e8a13a; --good:#1c8a4d; --wire:#33475c; --glow:#e8862e;
+    --wave1:#7a8a99; --wave2:#0e7c86; --wave3:#7c4dbd; --wave4:#c2571b; --wave5:#1c8a4d;
+    --shade:rgba(14,124,134,.10); --shade2:rgba(194,87,27,.10);
+    --shadow:0 1px 3px rgba(22,33,44,.08),0 8px 24px rgba(22,33,44,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e141b; --panel:#17212c; --panel2:#1c2836; --ink:#e8eff5; --muted:#9db0c1;
+      --line:#2b3b4c; --accent:#2aa7b4; --copper:#e07f45; --amber:#f0b356; --good:#3cb371;
+      --wire:#b9c9d8; --glow:#f0a04a; --wave1:#8fa3b5; --wave2:#2aa7b4; --wave3:#b18fe0;
+      --wave4:#e07f45; --wave5:#3cb371; --shade:rgba(42,167,180,.14); --shade2:rgba(224,127,69,.14);
+      --shadow:0 1px 3px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%}
+  .wrap{max-width:1280px;margin:0 auto;padding:14px 14px 40px}
+  h1{font-size:clamp(1.35rem,3.4vw,2rem);line-height:1.2;margin:.2rem 0 .3rem;letter-spacing:-.01em}
+  .lede{color:var(--muted);margin:0 0 14px;max-width:72ch}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+  /* controls */
+  .controls{position:sticky;top:0;z-index:20;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:14px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .tab{flex:1 1 220px;text-align:left;border:1.5px solid var(--line);background:var(--panel2);
+    color:var(--ink);border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit}
+  .tab b{display:block;font-size:.98rem}
+  .tab span{color:var(--muted);font-size:.83rem}
+  .tab[aria-selected="true"]{border-color:var(--accent);background:var(--shade)}
+  .tab[aria-selected="true"] span{color:var(--ink)}
+  .ctl-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;
+    padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;min-width:44px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn:active{transform:translateY(1px)}
+  .slider-box{flex:1 1 280px;min-width:min(280px,100%)}
+  .slider-box label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:.92rem}
+  .slider-box label output{font-family:"IBM Plex Mono",monospace;color:var(--copper);font-weight:600}
+  .slider-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.78rem;margin-top:2px}
+  input[type=range]{width:100%;accent-color:var(--copper);height:44px;margin:0;cursor:pointer}
+  select{border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:10px;padding:8px 10px;font:inherit}
+  /* layout */
+  .grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:14px;align-items:start}
+  @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    box-shadow:var(--shadow);padding:14px;margin-bottom:14px}
+  .card h2{font-size:1.05rem;margin:0 0 8px}
+  .card h3{font-size:.98rem;margin:16px 0 6px}
+  .card h3:first-child{margin-top:0}
+  .card p{margin:0 0 10px}
+  .card ul,.card ol{margin:0 0 10px;padding-left:1.25rem}
+  .card li{margin-bottom:6px}
+  .small{font-size:.86rem;color:var(--muted)}
+  /* circuit */
+  .circuit-scroll svg{display:block;width:100%;height:auto}
+  .circuit-mobile{display:none}
+  .circuit-mobile svg{display:block;width:100%;height:auto}
+  .circuit-mobile .panel-tag{font-family:"IBM Plex Mono",monospace;font-size:.78rem;color:var(--muted);margin:8px 0 2px}
+  @media (max-width:700px){
+    .circuit-scroll{display:none}
+    .circuit-mobile{display:block}
+  }
+  svg text{font-family:"IBM Plex Mono",monospace;fill:var(--ink)}
+  svg .lbl{font-size:15px}
+  svg .val{font-size:14px;fill:var(--muted)}
+  svg .term{font-size:15px;font-weight:600}
+  .wire{stroke:var(--wire);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .sym{stroke:var(--wire);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .sym-fill{fill:var(--panel);stroke:var(--wire);stroke-width:2.2}
+  .dot{fill:var(--wire)}
+  .comp{transition:filter .15s}
+  .comp.on .sym,.comp.on .sym-fill{stroke:var(--glow)}
+  .comp.on{filter:drop-shadow(0 0 5px var(--glow))}
+  .comp.on text{fill:var(--copper);font-weight:600}
+  .flow-dot{fill:var(--amber);stroke:var(--copper);stroke-width:1}
+  .hidden{display:none!important}
+  /* readouts */
+  .readouts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  @media (max-width:640px){.readouts{grid-template-columns:repeat(2,1fr)}}
+  .ro{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .ro .k{font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .ro .v{font-family:"IBM Plex Mono",monospace;font-size:1.22rem;font-weight:600;line-height:1.25}
+  .ro .u{font-size:.78rem;color:var(--muted)}
+  .speedbar{height:14px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin-top:6px}
+  .speedbar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--good));border-radius:99px;transition:width .2s}
+  /* narration */
+  .now{border-left:4px solid var(--copper);background:var(--shade2);border-radius:0 10px 10px 0;padding:10px 12px;margin-bottom:12px}
+  .now .stage{font-family:"IBM Plex Mono",monospace;font-size:.78rem;color:var(--copper);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  .now p{margin:4px 0 0}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:99px;
+    padding:6px 12px;font:inherit;font-size:.85rem;cursor:pointer;min-height:36px}
+  .chip[aria-current="true"]{border-color:var(--copper);background:var(--shade2);font-weight:600}
+  /* waveforms */
+  #waves{width:100%;display:block}
+  .formula{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;font-family:"IBM Plex Mono",monospace;font-size:.95rem;margin:0 0 10px;overflow-wrap:anywhere}
+  table.parts{border-collapse:collapse;width:100%;font-size:.9rem}
+  table.parts td{border-top:1px solid var(--line);padding:7px 6px;vertical-align:top}
+  table.parts td:first-child{font-family:"IBM Plex Mono",monospace;font-weight:600;white-space:nowrap;width:34%}
+  .tap{background:var(--shade);border-radius:10px;padding:12px}
+  .tap p:last-child{margin-bottom:0}
+  footer{color:var(--muted);font-size:.84rem;margin-top:6px}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SCR motor speed control — watch one cycle at a time</h1>
+  <p class="lede">Move the <b>speed-adjust resistor</b> slider and watch the firing angle, the motor voltage
+  and the motor speed change together. Press <b>Step</b> to jump from one event to the next, or tap any
+  stage name to freeze the cycle at that moment.</p>
+
+  <div class="controls" role="region" aria-label="Simulation controls">
+    <div class="tabs" role="tablist" aria-label="Circuit scenario">
+      <button class="tab" id="tab-simple" role="tab" aria-selected="false">
+        <b>1 · Simple SCR controller</b>
+        <span>Half-wave, R–C + diac gate (Fig. 2.46 idea, motor as load)</span>
+      </button>
+      <button class="tab" id="tab-ujt" role="tab" aria-selected="true">
+        <b>2 · UJT + SCR controller</b>
+        <span>Full-wave bridge + zener + UJT timing (book Fig. 3.10)</span>
+      </button>
+    </div>
+    <div class="ctl-row">
+      <button class="btn primary" id="btn-play" aria-label="Play or pause">❚❚ Pause</button>
+      <button class="btn" id="btn-step">Step ▸</button>
+      <button class="btn" id="btn-restart">↺ Restart cycle</button>
+      <div class="slider-box">
+        <label for="r-slider">Speed-adjust resistor R
+          <output id="r-out" for="r-slider">4.0 kΩ</output></label>
+        <input type="range" id="r-slider" min="0.5" max="10" step="0.1" value="4"
+               aria-label="Speed adjust resistor in kilo-ohms">
+        <div class="slider-ends"><span>small R → early firing → fast</span><span>large R → late firing → slow</span></div>
+      </div>
+      <label class="small">Speed
+        <select id="speed-sel" aria-label="Animation speed">
+          <option value="0.4">Slow</option>
+          <option value="1" selected>Normal</option>
+          <option value="2.2">Fast</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <section class="card" aria-label="Circuit diagram">
+        <h2 id="circuit-title">Fig. 3.10 — motor speed control using SCR / UJT</h2>
+        <div class="circuit-scroll">
+        <!-- ============ SCENARIO 2 : UJT + SCR (Fig 3.10) ============ -->
+        <svg id="svg-ujt" viewBox="0 0 920 470" role="img"
+             aria-label="Circuit: 120 volt AC, transformer, bridge rectifier, zener diode with 2.2 kilo-ohm resistor, 10 kilo-ohm speed adjust resistor charging 0.47 microfarad capacitor to UJT emitter, UJT bases with 470 ohm and 47 ohm resistors, gate pulse to SCR, permanent magnet motor with 1 kilo-ohm resistor and freewheeling diode across it, 0.01 microfarad across gate and cathode.">
+          <g id="root2">
+          <!-- rails -->
+          <path class="wire" d="M260 140 V70 H885"/>
+          <path class="wire" d="M260 340 V410 H885"/>
+          <text class="val" x="300" y="58">V<tspan dy="3" font-size="11">dc</tspan><tspan dy="-3"> rail (+)</tspan></text>
+          <text class="val" x="300" y="438">V<tspan dy="3" font-size="11">dc</tspan><tspan dy="-3"> rail (−)</tspan></text>
+
+          <!-- AC source + transformer -->
+          <g class="comp" id="c2-ac">
+            <circle class="sym-fill" cx="62" cy="240" r="24"/>
+            <path class="sym" d="M48 240 q7 -12 14 0 q7 12 14 0"/>
+            <text class="val" x="18" y="292">120 V ac</text>
+            <path class="wire" d="M62 216 V178 H118 M62 264 V302 H118"/>
+            <path class="sym" d="M118 178 q16 15 0 31 q16 15 0 31 q16 15 0 31 q16 15 0 31"/>
+            <path class="wire" d="M136 168 V312 M144 168 V312"/>
+            <path class="sym" d="M160 178 q16 15 0 31 q16 15 0 31 q16 15 0 31 q16 15 0 31"/>
+            <text class="val" x="86" y="150">Transformer</text>
+            <path class="wire" d="M160 178 H182 V240 H200"/>
+            <path class="wire" d="M160 302 V392 H342 V240 H320"/>
+            <path class="sym" d="M252 392 a8 8 0 0 1 16 0"/>
+          </g>
+
+          <!-- bridge rectifier (diamond) -->
+          <g class="comp" id="c2-bridge">
+            <path class="wire" d="M200 240 L260 140 L320 240 L260 340 Z"/>
+            <!-- diodes point toward + (top) and away from − (bottom) -->
+            <g transform="translate(230 190) rotate(-59)"><path class="sym-fill" d="M-11 -10 L-11 10 L9 0 Z"/><path class="sym" d="M12 -11 V11"/></g>
+            <g transform="translate(290 190) rotate(-121)"><path class="sym-fill" d="M-11 -10 L-11 10 L9 0 Z"/><path class="sym" d="M12 -11 V11"/></g>
+            <g transform="translate(230 290) rotate(-121)"><path class="sym-fill" d="M-11 -10 L-11 10 L9 0 Z"/><path class="sym" d="M12 -11 V11"/></g>
+            <g transform="translate(290 290) rotate(-59)"><path class="sym-fill" d="M-11 -10 L-11 10 L9 0 Z"/><path class="sym" d="M12 -11 V11"/></g>
+            <circle class="dot" cx="260" cy="140" r="4"/><circle class="dot" cx="260" cy="340" r="4"/>
+            <circle class="dot" cx="200" cy="240" r="4"/><circle class="dot" cx="320" cy="240" r="4"/>
+            <text class="val" x="196" y="382">Bridge rectifier</text>
+          </g>
+
+          <!-- zener branch -->
+          <g class="comp" id="c2-zener">
+            <path class="wire" d="M385 70 V96"/>
+            <path class="sym" d="M385 96 l-9 8 l18 12 l-18 12 l18 12 l-9 8"/>
+            <path class="wire" d="M385 148 V196"/>
+            <path class="sym" d="M368 196 h34 M368 196 l-5 -8 M402 196 l5 -8"/>
+            <path class="sym-fill" d="M370 224 L400 224 L385 198 Z"/>
+            <path class="wire" d="M385 224 V410"/>
+            <circle class="dot" cx="385" cy="70" r="4"/><circle class="dot" cx="385" cy="172" r="4"/>
+            <circle class="dot" cx="385" cy="410" r="4"/>
+            <text class="val" x="338" y="128">2.2 kΩ</text>
+            <text class="lbl" x="330" y="216">Zener</text>
+            <text class="val" x="408" y="300">V<tspan dy="3" font-size="11">Z</tspan></text>
+          </g>
+
+          <!-- timing R + C -->
+          <g class="comp" id="c2-rc">
+            <path class="wire" d="M385 172 H475 V186"/>
+            <path class="sym" d="M475 186 l-9 8 l18 12 l-18 12 l18 12 l-9 8"/>
+            <path class="sym" d="M452 244 L498 196 M498 196 l-12 1 M498 196 l-1 12"/>
+            <path class="wire" d="M475 238 V322"/>
+            <path class="sym" d="M453 322 H497 M453 336 H497"/>
+            <path class="wire" d="M475 336 V410"/>
+            <circle class="dot" cx="475" cy="172" r="4"/><circle class="dot" cx="475" cy="262" r="4"/>
+            <circle class="dot" cx="475" cy="410" r="4"/>
+            <text class="val" x="410" y="160">Speed adjust 10 kΩ</text>
+            <text class="val" x="504" y="334">0.47 µF</text>
+            <text class="val" x="438" y="392">V<tspan dy="3" font-size="11">C</tspan></text>
+          </g>
+
+          <!-- UJT -->
+          <g class="comp" id="c2-ujt">
+            <path class="wire" d="M475 262 H566"/>
+            <path class="sym-fill" d="M566 250 L566 274 L604 262 Z"/>
+            <circle class="sym" cx="600" cy="262" r="44"/>
+            <path class="sym" d="M606 226 V298"/>
+            <path class="wire" d="M606 226 V188"/>
+            <path class="sym" d="M606 188 l-9 -8 l18 -12 l-18 -12 l18 -12 l-9 -8"/>
+            <path class="wire" d="M606 116 V70"/>
+            <path class="wire" d="M606 298 V362"/>
+            <path class="sym" d="M606 362 l-9 6 l18 10 l-18 10 l18 10 l-9 6"/>
+            <path class="wire" d="M606 404 V410"/>
+            <circle class="dot" cx="606" cy="70" r="4"/><circle class="dot" cx="606" cy="362" r="4"/>
+            <circle class="dot" cx="606" cy="410" r="4"/>
+            <text class="term" x="528" y="248">E</text>
+            <text class="term" x="652" y="232">B<tspan dy="3" font-size="11">2</tspan></text>
+            <text class="term" x="622" y="352">B<tspan dy="3" font-size="11">1</tspan></text>
+            <text class="lbl" x="578" y="330">UJT</text>
+            <text class="val" x="620" y="156">470 Ω</text>
+            <text class="val" x="556" y="392">47 Ω</text>
+          </g>
+
+          <!-- gate node + 0.01 uF across gate-cathode -->
+          <g class="comp" id="c2-gate">
+            <path class="wire" d="M606 362 H692 L786 296"/>
+            <path class="wire" d="M668 362 V376"/>
+            <path class="sym" d="M646 376 H690 M646 390 H690"/>
+            <path class="wire" d="M668 390 V410"/>
+            <circle class="dot" cx="668" cy="362" r="4"/><circle class="dot" cx="668" cy="410" r="4"/>
+            <text class="val" x="640" y="348">V<tspan dy="3" font-size="11">G</tspan></text>
+            <text class="val" x="696" y="388">0.01 µF</text>
+          </g>
+
+          <!-- motor + 1k + freewheeling diode -->
+          <g class="comp" id="c2-motor">
+            <path class="wire" d="M722 70 V96"/>
+            <path class="sym" d="M722 96 l-9 8 l18 12 l-18 12 l18 12 l-9 8"/>
+            <path class="wire" d="M722 148 V196 H858"/>
+            <path class="wire" d="M790 70 V106"/>
+            <circle class="sym-fill" cx="790" cy="150" r="44"/>
+            <g id="rotor2">
+              <path class="sym" d="M790 150 L790 116 M790 150 L819 167 M790 150 L761 167"/>
+              <circle class="dot" cx="790" cy="150" r="5"/>
+            </g>
+            <text class="term" x="782" y="140">M</text>
+            <path class="wire" d="M790 194 V196"/>
+            <path class="wire" d="M858 70 V118"/>
+            <path class="sym" d="M841 118 H875"/>
+            <path class="sym-fill" d="M843 148 L873 148 L858 120 Z"/>
+            <path class="wire" d="M858 148 V196"/>
+            <circle class="dot" cx="722" cy="70" r="4"/><circle class="dot" cx="790" cy="70" r="4"/>
+            <circle class="dot" cx="858" cy="70" r="4"/><circle class="dot" cx="790" cy="196" r="4"/>
+            <text class="val" x="686" y="128">1 kΩ</text>
+            <text class="val" x="742" y="176">V<tspan dy="3" font-size="11">L</tspan></text>
+            <text class="val" x="752" y="222">PM motor</text>
+            <text class="val" x="868" y="108" transform="rotate(90 868 108)">Freewheeling diode</text>
+          </g>
+
+          <!-- SCR -->
+          <g class="comp" id="c2-scr">
+            <path class="wire" d="M790 196 V252"/>
+            <path class="sym-fill" d="M766 252 L814 252 L790 284 Z"/>
+            <path class="sym" d="M764 288 H816"/>
+            <path class="wire" d="M790 288 V410"/>
+            <circle class="dot" cx="790" cy="410" r="4"/>
+            <text class="term" x="826" y="250">A</text>
+            <text class="lbl" x="826" y="276">SCR</text>
+            <text class="term" x="826" y="302">K</text>
+            <text class="term" x="752" y="330">G</text>
+          </g>
+
+          <!-- current-flow paths (dots added by JS) -->
+          <path id="fp2-zener" d="M385 70 V410" fill="none" stroke="none"/>
+          <path id="fp2-rc" d="M385 172 H475 V410" fill="none" stroke="none"/>
+          <path id="fp2-gate" d="M606 362 H692 L786 296" fill="none" stroke="none"/>
+          <path id="fp2-motor" d="M700 70 H790 V410" fill="none" stroke="none"/>
+          <path id="fp2-free" d="M858 196 V70 H790 V194" fill="none" stroke="none"/>
+          <g id="dots2"></g>
+          </g>
+        </svg>
+
+        <!-- ============ SCENARIO 1 : SIMPLE SCR (half-wave) ============ -->
+        <svg id="svg-simple" class="hidden" viewBox="0 0 920 470" role="img"
+             aria-label="Circuit: AC source in series with motor and SCR. Gate timing: variable resistor and capacitor with a diac to the SCR gate.">
+          <g id="root1">
+          <path class="wire" d="M120 110 H840 V252"/>
+          <path class="wire" d="M840 288 V390 H120"/>
+          <!-- AC source -->
+          <g class="comp" id="c1-ac">
+            <circle class="sym-fill" cx="120" cy="250" r="26"/>
+            <path class="sym" d="M105 250 q7.5 -13 15 0 q7.5 13 15 0"/>
+            <path class="wire" d="M120 224 V110 M120 276 V390"/>
+            <text class="val" x="66" y="240">AC</text>
+            <text class="val" x="52" y="260">source</text>
+          </g>
+          <!-- motor in series on top -->
+          <g class="comp" id="c1-motor">
+            <circle class="sym-fill" cx="430" cy="110" r="44"/>
+            <g id="rotor1">
+              <path class="sym" d="M430 110 L430 76 M430 110 L459 127 M430 110 L401 127"/>
+              <circle class="dot" cx="430" cy="110" r="5"/>
+            </g>
+            <text class="term" x="422" y="100">M</text>
+            <text class="val" x="398" y="176">Motor</text>
+          </g>
+          <!-- gate RC + diac -->
+          <g class="comp" id="c1-rc">
+            <path class="wire" d="M640 110 V140"/>
+            <path class="sym" d="M640 140 l-9 9 l18 13 l-18 13 l18 13 l-9 9"/>
+            <path class="sym" d="M616 206 L664 152 M664 152 l-12 1 M664 152 l-1 12"/>
+            <path class="wire" d="M640 197 V300"/>
+            <path class="sym" d="M618 300 H662 M618 314 H662"/>
+            <path class="wire" d="M640 314 V390"/>
+            <circle class="dot" cx="640" cy="110" r="4"/><circle class="dot" cx="640" cy="252" r="4"/>
+            <circle class="dot" cx="640" cy="390" r="4"/>
+            <text class="val" x="566" y="132">Variable</text>
+            <text class="val" x="566" y="150">resistor R</text>
+            <text class="val" x="566" y="312">Capacitor C</text>
+          </g>
+          <g class="comp" id="c1-diac">
+            <path class="wire" d="M640 252 H700"/>
+            <path class="sym-fill" d="M700 238 L700 266 L724 252 Z"/>
+            <path class="sym-fill" d="M748 238 L748 266 L724 252 Z"/>
+            <path class="wire" d="M748 252 L836 292"/>
+            <text class="lbl" x="704" y="230">Diac</text>
+          </g>
+          <!-- SCR -->
+          <g class="comp" id="c1-scr">
+            <path class="sym-fill" d="M816 252 L864 252 L840 284 Z"/>
+            <path class="sym" d="M814 288 H866"/>
+            <circle class="dot" cx="840" cy="110" r="4"/><circle class="dot" cx="840" cy="390" r="4"/>
+            <text class="term" x="876" y="250">A</text>
+            <text class="lbl" x="876" y="276">SCR</text>
+            <text class="term" x="876" y="302">K</text>
+            <text class="term" x="800" y="326">G</text>
+          </g>
+          <text class="val" x="300" y="440">Half-wave control: only the positive half-cycle can reach the motor.</text>
+          <path id="fp1-rc" d="M560 110 H640 V390" fill="none" stroke="none"/>
+          <path id="fp1-gate" d="M640 252 H724 L836 292" fill="none" stroke="none"/>
+          <path id="fp1-motor" d="M120 390 V110 H840 V390" fill="none" stroke="none"/>
+          <g id="dots1"></g>
+          </g>
+        </svg>
+        </div>
+        <div class="circuit-mobile" aria-hidden="true">
+          <div id="mob-ujt">
+            <p class="panel-tag">Left part — supply, bridge, zener, timing</p>
+            <svg viewBox="0 0 540 470"><use href="#root2"/></svg>
+            <p class="panel-tag">Right part — UJT, gate, motor, SCR</p>
+            <svg viewBox="430 0 490 470"><use href="#root2"/></svg>
+          </div>
+          <div id="mob-simple" class="hidden">
+            <p class="panel-tag">Left part — supply and motor</p>
+            <svg viewBox="0 0 560 470"><use href="#root1"/></svg>
+            <p class="panel-tag">Right part — gate timing and SCR</p>
+            <svg viewBox="500 0 420 470"><use href="#root1"/></svg>
+          </div>
+        </div>
+
+        <div class="readouts" aria-live="off">
+          <div class="ro"><div class="k">Firing angle α</div><div class="v" id="ro-alpha">—</div><div class="u">SCR waits this long</div></div>
+          <div class="ro"><div class="k">Conduction angle</div><div class="v" id="ro-cond">—</div><div class="u">180° − α, per half-cycle</div></div>
+          <div class="ro"><div class="k">Average motor voltage</div><div class="v" id="ro-vavg">—</div><div class="u" id="ro-vavg-u">of maximum</div></div>
+          <div class="ro"><div class="k">Now at angle</div><div class="v" id="ro-theta">0°</div><div class="u" id="ro-half">positive half-cycle</div></div>
+        </div>
+        <div style="margin-top:12px">
+          <div class="small"><b style="color:var(--ink)">Relative motor speed</b> — follows average motor voltage</div>
+          <div class="speedbar"><i id="speed-fill" style="width:50%"></i></div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Waveforms">
+        <h2>Waveforms — all on the same time axis</h2>
+        <p class="small" style="margin-bottom:6px">The vertical line is “now”. Notice the exact alignment:
+        capacitor voltage reaches the firing line, the gate pulse appears, and motor voltage starts — all at α.</p>
+        <canvas id="waves" height="430" aria-label="Animated waveforms: supply, rectified and zener voltage, capacitor voltage, gate pulse, motor voltage"></canvas>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" aria-label="What is happening now">
+        <h2>What is happening now</h2>
+        <div class="now">
+          <div class="stage" id="now-stage">Half-cycle starts</div>
+          <p id="now-text">—</p>
+        </div>
+        <div class="chips" id="stage-chips" aria-label="Jump to a stage"></div>
+      </section>
+
+      <section class="card" aria-label="Concept">
+        <h2>The concept, in simple words</h2>
+
+        <h3>Definition and purpose</h3>
+        <p>An SCR speed controller does not give the motor the full AC wave. In every half-cycle it
+        waits for some time, then switches ON and gives the motor only the <b>remaining part</b> of that
+        half-cycle. A bigger remaining part means more average voltage and more speed. A smaller part
+        means less average voltage and less speed. So speed is controlled by choosing <b>when</b> the SCR
+        fires, not by wasting power in a series resistor.</p>
+
+        <h3>What is firing angle α?</h3>
+        <p>Firing angle α is the angle from the <b>start of the half-cycle</b> until the SCR gate is
+        triggered. Before α, the SCR is OFF and the motor gets no supply. After α, the SCR is ON and
+        the motor gets supply for the rest of the half-cycle. That remaining part is the
+        <b>conduction angle</b>.</p>
+        <p class="formula">conduction angle = 180° − α &nbsp;(per half-cycle)</p>
+        <p>Small α → long conduction → high average voltage → high speed.<br>
+           Large α → short conduction → low average voltage → low speed.</p>
+
+        <h3>Why is a UJT used?</h3>
+        <p>If the gate is fed through a simple resistor, gate current rises slowly and gradually with
+        the sine wave. The exact firing moment is then soft and unreliable — it changes with the SCR,
+        temperature and supply. A UJT instead <b>waits, then fires suddenly</b>: it produces one sharp,
+        strong gate pulse at a controlled time, the same in every half-cycle. The SCR therefore
+        triggers cleanly and latches ON at exactly the chosen α.</p>
+        <p>The UJT fires when capacitor voltage reaches its peak-point voltage:</p>
+        <p class="formula">V<sub>P</sub> = η·V<sub>BB</sub> + V<sub>D</sub></p>
+        <p class="small">η (eta) is the UJT's intrinsic stand-off ratio, V<sub>BB</sub> is the voltage
+        between its two bases B<sub>2</sub>–B<sub>1</sub>, and V<sub>D</sub> is the emitter diode drop.</p>
+
+        <h3>Positive half-cycle, step by step (Fig. 3.10)</h3>
+        <ol>
+          <li>The positive half-cycle comes. One diagonal pair of bridge diodes conducts, so the
+          output rails become positive on top, negative below — pulsating DC.</li>
+          <li>The zener diode, fed through the 2.2 kΩ resistor, <b>clips</b> this pulsating voltage:
+          the top is cut flat, giving an almost constant, trapezoidal voltage V<sub>Z</sub>. Because
+          V<sub>Z</sub> falls back to zero at the end of every half-cycle, the timing circuit resets
+          and starts fresh, synchronised with the supply, every half-cycle.</li>
+          <li>The 0.47 µF capacitor charges through the speed-adjust resistor. Its voltage V<sub>C</sub>
+          rises like a ramp. Small R = fast charging; large R = slow charging.</li>
+          <li>When V<sub>C</sub> reaches V<sub>P</sub>, the UJT emitter suddenly conducts. The capacitor
+          discharges quickly through E–B<sub>1</sub> and the 47 Ω resistor, making a sharp pulse
+          V<sub>G</sub> at B<sub>1</sub>.</li>
+          <li>This pulse reaches the SCR gate. The SCR triggers and <b>latches</b> ON — after that the
+          gate is no longer needed. The 0.01 µF capacitor is connected <b>across</b> gate–cathode
+          (not in series): it bypasses small noise spikes so the SCR does not false-trigger, while
+          the real UJT pulse is strong enough to trigger it.</li>
+          <li>The motor now receives the rectified supply for the remaining conduction angle,
+          180° − α. Motor current flows through the SCR.</li>
+          <li>At the end of the half-cycle the supply falls to zero, SCR current falls below holding
+          current, and the SCR turns OFF by itself. The motor's inductance tries to keep its current
+          flowing, so that current continues through the <b>freewheeling diode</b> across the motor
+          and dies down slowly instead of stopping suddenly.</li>
+        </ol>
+
+        <h3>Negative half-cycle, step by step (Fig. 3.10)</h3>
+        <ol>
+          <li>The supply reverses. Now the <b>other diagonal pair</b> of bridge diodes conducts.</li>
+          <li>The bridge output is still positive on top — the negative half-cycle has been flipped
+          up. This is full-wave rectification: both half-cycles are used.</li>
+          <li>Zener clips again, capacitor charges again from zero, UJT fires again at the same α,
+          SCR conducts again for 180° − α, then turns OFF at the next zero crossing.</li>
+          <li>So the motor receives two controlled pulses in every full AC cycle — smoother and
+          stronger than half-wave control.</li>
+        </ol>
+        <p>In the <b>simple controller</b> (scenario 1) there is no bridge, so the negative half-cycle
+        simply reverse-biases the SCR: it blocks, the motor gets nothing, and only one pulse per
+        cycle reaches the motor.</p>
+
+        <div class="tap">
+          <h3 style="margin-top:0">A basic life example</h3>
+          <p>Think of a water tap over a bucket, and the water comes in waves — one wave in each
+          half-cycle. The UJT is an <b>alarm clock</b>: it decides at what moment in each wave the tap
+          opens. The SCR is the tap itself: once opened, it stays open until the wave ends.</p>
+          <p>Open the tap <b>early</b> in every wave (small α) and the bucket gets a lot of water each
+          time — the motor runs fast. Open it <b>late</b> (large α) and only the small tail of each
+          wave gets through — less water per cycle, and the motor runs slow. The speed-adjust
+          resistor sets how long the alarm clock waits.</p>
+        </div>
+      </section>
+
+      <section class="card" aria-label="What each part does">
+        <h2>What each part does (Fig. 3.10)</h2>
+        <table class="parts">
+          <tr><td>Transformer + bridge</td><td>Steps the 120 V AC down and flips both half-cycles positive — pulsating DC on the rails.</td></tr>
+          <tr><td>2.2 kΩ + zener</td><td>Clips the pulsating DC flat (trapezoidal V<sub>Z</sub>) so UJT timing is steady and resets every half-cycle.</td></tr>
+          <tr><td>Speed-adjust 10 kΩ</td><td>Sets capacitor charging time, so it sets α and therefore speed.</td></tr>
+          <tr><td>0.47 µF capacitor</td><td>Charges as a ramp V<sub>C</sub>; reaching V<sub>P</sub> is the firing signal.</td></tr>
+          <tr><td>UJT (E, B<sub>1</sub>, B<sub>2</sub>)</td><td>Fires suddenly at V<sub>P</sub> and discharges the capacitor as one sharp pulse.</td></tr>
+          <tr><td>470 Ω (B<sub>2</sub>)</td><td>Limits UJT base current and steadies its working.</td></tr>
+          <tr><td>47 Ω (B<sub>1</sub>)</td><td>The gate pulse V<sub>G</sub> is developed across this resistor.</td></tr>
+          <tr><td>0.01 µF</td><td>Across gate–cathode: bypasses noise spikes, prevents false triggering.</td></tr>
+          <tr><td>SCR (A, K, G)</td><td>The power switch in series with the motor; latches ON at α, turns OFF at current zero.</td></tr>
+          <tr><td>PM motor</td><td>The actual load; its speed follows average voltage V<sub>L</sub>.</td></tr>
+          <tr><td>1 kΩ across motor</td><td>A minimum load / bleeder across the motor.</td></tr>
+          <tr><td>Freewheeling diode</td><td>Carries motor current after the SCR turns OFF, so it decays gently.</td></tr>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <footer>Circuit values and connections follow Fig. 3.10 of your Industrial Electronics notes
+  (120 V ac, 2.2 kΩ, speed-adjust 10 kΩ, 0.47 µF, 470 Ω, 47 Ω, 0.01 µF, 1 kΩ). Waveform voltages are
+  drawn on a normalised simulation scale (peak = 100 units) so the timing can be seen clearly;
+  angles, sequence and relative speed are exact.</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var state = {
+    scenario: "ujt",          // "ujt" | "simple"
+    theta: 0,                 // degrees 0..360
+    playing: true,
+    speed: 1,
+    R: 4.0,                   // k ohm
+    rotor: 0,
+    lastStage: ""
+  };
+  var DEG = Math.PI/180;
+  function alphaDeg(){
+    // small R -> early firing; large R -> late firing
+    var f = (state.R - 0.5) / 9.5;               // 0..1
+    return state.scenario === "ujt" ? 14 + f*152 : 16 + f*148;
+  }
+  function $(id){ return document.getElementById(id); }
+
+  /* ---------- waveform model (single source of truth for timing) ---------- */
+  var VP = 0.62; // peak-point level on normalised capacitor row
+  function model(theta){
+    var a = alphaDeg();
+    var half = theta % 180;
+    var second = theta >= 180;
+    var vs = Math.sin(theta*DEG);
+    var vrect = Math.abs(vs);
+    var vz = Math.min(vrect*1.55, 0.74);         // clipped flat -> trapezoidal
+    var vc, vg = 0, vl = 0, scrOn = false;
+    function charge(h){ return VP * (1-Math.exp(-1.5*h/a)) / (1-Math.exp(-1.5)); }
+    function discharge(h){ return 0.05 + (VP-0.05)*Math.exp(-(h-a)/6); }
+    if(state.scenario === "ujt"){
+      vc = half < a ? charge(half) : discharge(half);
+      vg = Math.exp(-Math.pow((half-a)/2.2, 2)) * 0.92;
+      scrOn = half >= a;
+      vl = scrOn ? vrect : 0;
+    } else {
+      if(!second){
+        vc = half < a ? charge(half) : discharge(half);
+        vg = Math.exp(-Math.pow((half-a)/2.2, 2)) * 0.92;
+        scrOn = half >= a;
+        vl = scrOn ? vs : 0;
+      } else { vc = 0.04*Math.exp(-half/40); vl = 0; }
+    }
+    return {a:a, half:half, second:second, vs:vs, vrect:vrect, vz:vz, vc:vc, vg:vg, vl:vl, scrOn:scrOn};
+  }
+  function vavgPercent(){
+    var a = alphaDeg()*DEG;
+    var full = (1+Math.cos(a))/2;                // full-wave, relative to max
+    return (state.scenario === "ujt" ? full : full/2) * 100;
+  }
+
+  /* ---------- stages / narration ---------- */
+  function stageAt(theta){
+    var m = model(theta), a = m.a, h = m.half;
+    if(state.scenario === "simple" && m.second){
+      return {id:"neg", name:"Negative half-cycle — SCR blocks",
+        text:"The supply has reversed, so the SCR anode is negative. The SCR is reverse biased and blocks: no gate pulse can turn it ON, motor voltage is zero, and the motor only coasts. This is why the simple controller is half-wave — one pulse per cycle. The next positive half-cycle will repeat the sequence."};
+    }
+    var pair = m.second ? "the other diagonal pair" : "one diagonal pair";
+    if(h < Math.max(10, a*0.45)){
+      return {id:"start", name:(m.second?"Negative":"Positive")+" half-cycle starts — capacitor charging",
+        text: state.scenario==="ujt"
+          ? "The "+(m.second?"negative":"positive")+" half-cycle begins. In the bridge, "+pair+" of diodes conducts, so the top rail is positive again — pulsating DC. The zener (fed through 2.2 kΩ) clips it flat to VZ, so timing starts from the same condition as every half-cycle. The 0.47 µF capacitor starts charging through the speed-adjust resistor; VC rises like a ramp. The SCR is still OFF, so the motor gets no supply yet. Any leftover motor current freewheels through the diode across the motor."
+          : "The positive half-cycle begins. Supply voltage is rising, but the SCR is still OFF — no gate pulse yet, so the motor gets no supply. The capacitor charges through the variable resistor R; VC rises like a ramp. Small R charges it fast, large R charges it slowly."};
+    }
+    if(h < a - 6){
+      return {id:"charge", name:"Charging — waiting for the firing point",
+        text: state.scenario==="ujt"
+          ? "VC keeps rising toward the UJT peak-point voltage VP = η·VBB + VD. The UJT emitter is still OFF, so there is no gate pulse and the SCR keeps blocking the motor supply. This waiting part of the half-cycle is the firing angle α being built up — a larger R makes this wait longer."
+          : "VC keeps rising toward the diac breakover voltage. The diac is still OFF, so there is no gate pulse and the SCR keeps blocking. This waiting part is the firing angle α — a larger R makes the wait longer."};
+    }
+    if(h < a + 16){
+      return {id:"fire", name:"Firing! Gate pulse — SCR triggers and latches",
+        text: state.scenario==="ujt"
+          ? "VC has reached VP. The UJT fires suddenly: the capacitor discharges quickly through E–B1 and the 47 Ω resistor, and a sharp pulse VG appears at B1. The pulse reaches the SCR gate (the 0.01 µF across gate–cathode only bypasses small noise spikes — this strong pulse triggers the SCR). The SCR turns ON and latches: from now on the gate is not needed. Motor voltage starts at exactly this angle, α."
+          : "VC has reached the diac breakover voltage. The diac suddenly conducts and the capacitor discharges into the SCR gate as a pulse. The SCR triggers and latches ON — from now on the gate is not needed. Motor voltage starts at exactly this angle, α."};
+    }
+    if(h < 164){
+      return {id:"cond", name:"Conduction — motor receiving supply",
+        text:"The SCR is latched ON and connects the supply to the motor. Motor voltage VL follows the "+(state.scenario==="ujt"?"rectified":"supply")+" wave for the remaining conduction angle, 180° − α = "+Math.round(180-a)+"°. Motor current flows through the SCR and the motor receives power. Earlier firing would make this part longer and the motor faster."};
+    }
+    return {id:"off", name:"End of half-cycle — SCR turns OFF, freewheeling",
+      text: state.scenario==="ujt"
+        ? "The half-cycle is ending and supply voltage falls to zero. SCR current falls below holding current, so the SCR turns OFF by itself — the gate cannot turn it OFF. The motor's inductance tries to keep motor current flowing, so it continues through the freewheeling diode across the motor and dies down slowly. VZ also falls to zero, resetting the timing capacitor, and the next half-cycle repeats everything at the same α."
+        : "The positive half-cycle is ending and supply voltage falls to zero. SCR current falls below holding current, so the SCR turns OFF by itself — the gate cannot turn it OFF. Next comes the negative half-cycle, in which the SCR simply blocks."};
+  }
+  var STAGE_DEFS = [
+    {id:"start",  label:"1 · Half-cycle starts", at:function(a){return 4;}},
+    {id:"charge", label:"2 · Charging",          at:function(a){return Math.max(12, a*0.65);}},
+    {id:"fire",   label:"3 · Firing at α",       at:function(a){return a+2;}},
+    {id:"cond",   label:"4 · Conduction",        at:function(a){return Math.min(150, a+55);}},
+    {id:"off",    label:"5 · Turn-off",          at:function(a){return 172;}},
+    {id:"next",   label:"6 · Next half-cycle",   at:function(a){return 180+4;}}
+  ];
+
+  /* ---------- circuit highlighting + flow dots ---------- */
+  function setOn(id, on){ var el=$(id); if(el) el.classList.toggle("on", !!on); }
+  var dotSets = {};
+  function makeDots(groupId, pathId, n){
+    var g=$(groupId), p=$(pathId), arr=[];
+    if(!g||!p) return arr;
+    for(var i=0;i<n;i++){
+      var c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+      c.setAttribute("r","5"); c.setAttribute("class","flow-dot");
+      g.appendChild(c); arr.push({c:c,p:p,off:i/n});
+    }
+    return arr;
+  }
+  dotSets.zener = makeDots("dots2","fp2-zener",4);
+  dotSets.rc2   = makeDots("dots2","fp2-rc",4);
+  dotSets.gate2 = makeDots("dots2","fp2-gate",3);
+  dotSets.motor2= makeDots("dots2","fp2-motor",6);
+  dotSets.free2 = makeDots("dots2","fp2-free",4);
+  dotSets.rc1   = makeDots("dots1","fp1-rc",4);
+  dotSets.gate1 = makeDots("dots1","fp1-gate",3);
+  dotSets.motor1= makeDots("dots1","fp1-motor",7);
+  var flowPhase = 0;
+  function drawDots(set, active, opacity){
+    set.forEach(function(d){
+      if(!active){ d.c.style.display="none"; return; }
+      d.c.style.display=""; d.c.style.opacity = opacity==null?1:opacity;
+      var L=d.p.getTotalLength(), t=((flowPhase+d.off)%1)*L, pt=d.p.getPointAtLength(t);
+      d.c.setAttribute("cx",pt.x); d.c.setAttribute("cy",pt.y);
+    });
+  }
+
+  /* ---------- waveforms canvas ---------- */
+  var canvas=$("waves"), ctx=canvas.getContext("2d");
+  function cssVar(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function drawWaves(){
+    var W=canvas.clientWidth, H=430, dpr=window.devicePixelRatio||1;
+    if(canvas.width!==W*dpr){ canvas.width=W*dpr; canvas.height=H*dpr; canvas.style.height=H+"px"; }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,W,H);
+    var ink=cssVar("--ink"), muted=cssVar("--muted"), line=cssVar("--line");
+    var labelW = W<560?74:118, x0=labelW, x1=W-14, plotW=x1-x0;
+    var a=alphaDeg();
+    var rows = state.scenario==="ujt" ? [
+      {t:"Vs supply", s:"AC input", c:cssVar("--wave1"), bip:true, f:function(m){return m.vs;}},
+      {t:"Rectified + VZ", s:"bridge, zener-clipped", c:cssVar("--wave2"), f:function(m){return m.vz;}, ghost:function(m){return m.vrect;}},
+      {t:"VC capacitor", s:"charges to VP", c:cssVar("--wave3"), f:function(m){return m.vc;}, vp:true},
+      {t:"VG gate pulse", s:"UJT fires at α", c:cssVar("--wave4"), f:function(m){return m.vg;}},
+      {t:"VL motor", s:"conduction 180°−α", c:cssVar("--wave5"), f:function(m){return m.vl;}, fill:true}
+    ] : [
+      {t:"Vs supply", s:"AC input", c:cssVar("--wave1"), bip:true, f:function(m){return m.vs;}},
+      {t:"VC capacitor", s:"charges to breakover", c:cssVar("--wave3"), f:function(m){return m.vc;}, vp:true},
+      {t:"VG gate pulse", s:"diac fires at α", c:cssVar("--wave4"), f:function(m){return m.vg;}},
+      {t:"VL motor", s:"positive half only", c:cssVar("--wave5"), f:function(m){return m.vl;}, fill:true}
+    ];
+    var top=26, rowH=(H-top-24)/rows.length;
+    function X(theta){ return x0 + plotW*theta/360; }
+    // half-cycle shading + labels
+    ctx.fillStyle=cssVar("--shade");  ctx.fillRect(X(0),top,plotW/2,H-top-24);
+    ctx.fillStyle=cssVar("--shade2"); ctx.fillRect(X(180),top,plotW/2,H-top-24);
+    ctx.font="600 12px 'IBM Plex Sans',sans-serif"; ctx.textAlign="center";
+    ctx.fillStyle=ink;
+    ctx.fillText("POSITIVE half-cycle  0°–180°", X(90), 16);
+    ctx.fillText("NEGATIVE half-cycle  180°–360°", X(270), 16);
+    // vertical gridlines every 90 deg
+    ctx.strokeStyle=line; ctx.lineWidth=1; ctx.beginPath();
+    [0,90,180,270,360].forEach(function(t){ ctx.moveTo(X(t),top); ctx.lineTo(X(t),H-24); });
+    ctx.stroke();
+    ctx.fillStyle=muted; ctx.font="11px 'IBM Plex Mono',monospace";
+    [0,90,180,270,360].forEach(function(t){ ctx.fillText(t+"°", X(t), H-8); });
+
+    rows.forEach(function(row,i){
+      var yT=top+i*rowH, base=row.bip? yT+rowH*0.52 : yT+rowH*0.82, amp=row.bip? rowH*0.36 : rowH*0.62;
+      // row label
+      ctx.textAlign="left"; ctx.fillStyle=ink; ctx.font="600 12.5px 'IBM Plex Mono',monospace";
+      ctx.fillText(row.t, 4, yT+rowH*0.42);
+      ctx.fillStyle=muted; ctx.font="10.5px 'IBM Plex Sans',sans-serif";
+      if(W>=560) ctx.fillText(row.s, 4, yT+rowH*0.42+15);
+      // baseline
+      ctx.strokeStyle=line; ctx.beginPath(); ctx.moveTo(x0,base); ctx.lineTo(x1,base); ctx.stroke();
+      function Y(v){ return base - v*amp; }
+      // VP firing line
+      if(row.vp){
+        ctx.strokeStyle=cssVar("--copper"); ctx.setLineDash([5,4]); ctx.beginPath();
+        ctx.moveTo(x0,Y(VP)); ctx.lineTo(x1,Y(VP)); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle=cssVar("--copper"); ctx.font="600 11px 'IBM Plex Mono',monospace"; ctx.textAlign="right";
+        ctx.fillText(state.scenario==="ujt"?"VP":"breakover", x1-2, Y(VP)-4); ctx.textAlign="left";
+        // firing-point markers: VC touches VP exactly at alpha
+        var marks = state.scenario==="ujt" ? [a,180+a] : [a];
+        ctx.fillStyle=cssVar("--copper");
+        marks.forEach(function(mt){
+          ctx.beginPath(); ctx.arc(X(mt),Y(VP),4.5,0,2*Math.PI); ctx.fill();
+          ctx.strokeStyle=cssVar("--copper"); ctx.lineWidth=1.4; ctx.setLineDash([3,3]);
+          ctx.beginPath(); ctx.moveTo(X(mt),Y(VP)); ctx.lineTo(X(mt),base); ctx.stroke(); ctx.setLineDash([]);
+        });
+      }
+      // ghost (unclipped rectified) behind zener row
+      if(row.ghost){
+        ctx.strokeStyle=muted; ctx.setLineDash([3,4]); ctx.lineWidth=1.4; ctx.beginPath();
+        for(var t=0;t<=360;t+=2){ var gx=X(t), gy=Y(row.ghost(model(t))); t===0?ctx.moveTo(gx,gy):ctx.lineTo(gx,gy); }
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+      // main curve (+ fill for motor)
+      ctx.beginPath();
+      for(var t2=0;t2<=360;t2+=1.5){ var px=X(t2), py=Y(row.f(model(t2))); t2===0?ctx.moveTo(px,py):ctx.lineTo(px,py); }
+      if(row.fill){
+        ctx.save(); ctx.lineTo(x1,base); ctx.lineTo(x0,base); ctx.closePath();
+        ctx.fillStyle=cssVar("--shade"); ctx.fill(); ctx.restore();
+        ctx.beginPath();
+        for(var t3=0;t3<=360;t3+=1.5){ var qx=X(t3), qy=Y(row.f(model(t3))); t3===0?ctx.moveTo(qx,qy):ctx.lineTo(qx,qy); }
+      }
+      ctx.strokeStyle=row.c; ctx.lineWidth=2.4; ctx.lineJoin="round"; ctx.stroke();
+      // alpha + conduction brackets on motor row
+      if(row.fill){
+        var halves = state.scenario==="ujt" ? [0,180] : [0];
+        ctx.font="600 11px 'IBM Plex Mono',monospace"; ctx.textAlign="center";
+        halves.forEach(function(hs){
+          var yb=yT+12;
+          ctx.strokeStyle=cssVar("--copper"); ctx.lineWidth=1.6; ctx.beginPath();
+          ctx.moveTo(X(hs),yb); ctx.lineTo(X(hs+a),yb);
+          ctx.moveTo(X(hs),yb-4); ctx.lineTo(X(hs),yb+4);
+          ctx.moveTo(X(hs+a),yb-4); ctx.lineTo(X(hs+a),yb+4); ctx.stroke();
+          ctx.fillStyle=cssVar("--copper");
+          ctx.fillText("α="+Math.round(a)+"°", X(hs+a/2), yb-6);
+          ctx.strokeStyle=cssVar("--good"); ctx.beginPath();
+          ctx.moveTo(X(hs+a),yb); ctx.lineTo(X(hs+180),yb);
+          ctx.moveTo(X(hs+180),yb-4); ctx.lineTo(X(hs+180),yb+4); ctx.stroke();
+          ctx.fillStyle=cssVar("--good");
+          if(180-a>34) ctx.fillText("conduction "+Math.round(180-a)+"°", X(hs+a+(180-a)/2), yb-6);
+        });
+        ctx.textAlign="left";
+      }
+    });
+    // playhead
+    var px=X(state.theta);
+    ctx.strokeStyle=cssVar("--copper"); ctx.lineWidth=2; ctx.beginPath();
+    ctx.moveTo(px,top-4); ctx.lineTo(px,H-24); ctx.stroke();
+    ctx.fillStyle=cssVar("--copper"); ctx.beginPath();
+    ctx.moveTo(px-6,top-4); ctx.lineTo(px+6,top-4); ctx.lineTo(px,top+6); ctx.closePath(); ctx.fill();
+  }
+
+  /* ---------- update everything for current theta ---------- */
+  function update(){
+    var m=model(state.theta), a=m.a, st=stageAt(state.theta);
+    // readouts
+    $("ro-alpha").textContent=Math.round(a)+"°";
+    $("ro-cond").textContent=Math.round(180-a)+"°";
+    var vp=vavgPercent();
+    $("ro-vavg").textContent=Math.round(vp)+"%";
+    $("ro-vavg-u").textContent="≈ "+(vp*0.637).toFixed(0)+" V avg (100 V peak scale)";
+    $("ro-theta").textContent=Math.round(state.theta)+"°";
+    $("ro-half").textContent=(m.second?"negative":"positive")+" half-cycle · SCR "+(m.scrOn?"ON":"OFF");
+    $("speed-fill").style.width=Math.max(2,vp)+"%";
+    if(st.id+st.name!==state.lastStage){
+      state.lastStage=st.id+st.name;
+      $("now-stage").textContent=st.name;
+      $("now-text").textContent=st.text;
+      var chips=$("stage-chips").children;
+      var want = (st.id==="start" && state.theta>=180) ? "next" : st.id;
+      for(var i=0;i<chips.length;i++)
+        chips[i].setAttribute("aria-current", chips[i].dataset.key===want ? "true":"false");
+    }
+    // circuit state
+    var firing = Math.abs(m.half-a)<9 && (state.scenario==="ujt" || !m.second);
+    var charging = m.half<a && (state.scenario==="ujt" || !m.second);
+    var freewheel = state.scenario==="ujt" && !m.scrOn && m.half<55;
+    if(state.scenario==="ujt"){
+      setOn("c2-ac",false); setOn("c2-bridge",charging); setOn("c2-zener",charging);
+      setOn("c2-rc",charging||firing); setOn("c2-ujt",firing);
+      setOn("c2-gate",firing); setOn("c2-scr",m.scrOn); setOn("c2-motor",m.scrOn);
+      drawDots(dotSets.zener,true,0.85);
+      drawDots(dotSets.rc2,charging);
+      drawDots(dotSets.gate2,firing);
+      drawDots(dotSets.motor2,m.scrOn);
+      drawDots(dotSets.free2,freewheel,Math.max(0.25,1-m.half/60));
+      $("rotor2").setAttribute("transform","rotate("+state.rotor.toFixed(1)+" 790 150)");
+    } else {
+      setOn("c1-ac",false); setOn("c1-rc",charging||firing); setOn("c1-diac",firing);
+      setOn("c1-scr",m.scrOn); setOn("c1-motor",m.scrOn);
+      drawDots(dotSets.rc1,charging);
+      drawDots(dotSets.gate1,firing);
+      drawDots(dotSets.motor1,m.scrOn);
+      $("rotor1").setAttribute("transform","rotate("+state.rotor.toFixed(1)+" 430 110)");
+    }
+    drawWaves();
+  }
+
+  /* ---------- animation loop ---------- */
+  var lastT=null;
+  function frame(ts){
+    if(lastT==null) lastT=ts;
+    var dt=Math.min(0.05,(ts-lastT)/1000); lastT=ts;
+    if(state.playing){
+      state.theta=(state.theta + dt*36*state.speed)%360;   // 10 s per cycle at normal
+      flowPhase=(flowPhase + dt*0.55*state.speed)%1;
+    }
+    // rotor speed follows average voltage; keeps coasting briefly when paused at a stage
+    state.rotor=(state.rotor + dt*(state.playing?1:0.25)*vavgPercent()*2.6)%360;
+    update();
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- controls ---------- */
+  function setScenario(s){
+    state.scenario=s; state.lastStage="";
+    $("tab-ujt").setAttribute("aria-selected", s==="ujt"?"true":"false");
+    $("tab-simple").setAttribute("aria-selected", s==="simple"?"true":"false");
+    $("svg-ujt").classList.toggle("hidden", s!=="ujt");
+    $("svg-simple").classList.toggle("hidden", s!=="simple");
+    $("mob-ujt").classList.toggle("hidden", s!=="ujt");
+    $("mob-simple").classList.toggle("hidden", s!=="simple");
+    $("circuit-title").textContent = s==="ujt"
+      ? "Fig. 3.10 — motor speed control using SCR / UJT"
+      : "Simple SCR controller — half-wave (Fig. 2.46 idea, motor as load)";
+    update();
+  }
+  $("tab-ujt").addEventListener("click",function(){setScenario("ujt");});
+  $("tab-simple").addEventListener("click",function(){setScenario("simple");});
+
+  var playBtn=$("btn-play");
+  function setPlaying(p){
+    state.playing=p;
+    playBtn.textContent=p?"❚❚ Pause":"▶ Play";
+  }
+  playBtn.addEventListener("click",function(){setPlaying(!state.playing);});
+  $("btn-restart").addEventListener("click",function(){state.theta=0;state.lastStage="";update();});
+  $("btn-step").addEventListener("click",function(){
+    setPlaying(false);
+    var a=alphaDeg();
+    var points=STAGE_DEFS.map(function(s){return s.at(a);}).concat([360]);
+    var next=points.filter(function(p){return p>state.theta+1;})[0];
+    state.theta=(next==null||next>=360)?0:next;
+    state.lastStage=""; update();
+  });
+  var chipsBox=$("stage-chips");
+  STAGE_DEFS.forEach(function(s){
+    var b=document.createElement("button");
+    b.className="chip"; b.textContent=s.label; b.dataset.key=s.id;
+    b.addEventListener("click",function(){
+      setPlaying(false); state.theta=s.at(alphaDeg()); state.lastStage=""; update();
+    });
+    chipsBox.appendChild(b);
+  });
+  $("r-slider").addEventListener("input",function(e){
+    state.R=parseFloat(e.target.value);
+    $("r-out").textContent=state.R.toFixed(1)+" kΩ";
+    state.lastStage=""; update();
+  });
+  $("speed-sel").addEventListener("change",function(e){ state.speed=parseFloat(e.target.value); });
+  window.addEventListener("resize",update);
+
+  if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPlaying(false);
+  setScenario("ujt");
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
